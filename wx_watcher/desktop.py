@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from .application import APP_VERSION
 from .appstate import AppState, app_home, atomic_json
 from .branding import BUNDLE_ID, LEGACY_BUNDLE_ID, login_file
 from .controller import Controller
@@ -83,6 +84,7 @@ def create_desktop(controller: Controller, token: str, port=0):
             route = urlsplit(self.path)
             static = {
                 "/": ("index.html", "text/html; charset=utf-8"),
+                "/history.js": ("history.js", "application/javascript; charset=utf-8"),
                 "/app.js": ("app.js", "application/javascript; charset=utf-8"),
                 "/style.css": ("style.css", "text/css; charset=utf-8"),
             }
@@ -98,16 +100,18 @@ def create_desktop(controller: Controller, token: str, port=0):
                     return self.send(
                         200,
                         {
-                            "version": "0.4.5",
+                            "version": APP_VERSION,
                             "services": controller.services.status(),
                             "records": controller.records(),
-                            "jobs": list(controller.jobs.values())[-20:],
+                            "jobs": controller.status_jobs(),
                             "login_installed": login_file().exists(),
                         },
                     )
+                if route.path == "/api/history-job":
+                    return self.send(200, controller.visible_job() or {})
                 if route.path == "/api/job":
                     id = parse_qs(route.query).get("id", [""])[0]
-                    job = controller.jobs.get(id)
+                    job = controller.visible_job(id)
                     return self.send(
                         200 if job else 404, job or {"error": "job_not_found"}
                     )
@@ -149,6 +153,9 @@ def create_desktop(controller: Controller, token: str, port=0):
                 "account-name",
                 "refresh-account-name",
                 "conversations",
+                "history-search",
+                "history-export",
+                "history-cancel",
                 "import-key",
                 "verify-key",
                 "backup-key",
@@ -284,6 +291,8 @@ def main():
         from .keyflow import KeyFlow
 
         KeyFlow(controller.state).cancel_owned()
+        if control := controller.export_control:
+            control.cancel()
         controller.services.stop()
         controller.services.shutdown_event.set()
         controller.pool.shutdown(wait=False, cancel_futures=True)

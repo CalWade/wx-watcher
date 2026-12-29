@@ -102,6 +102,20 @@ class FixtureController(Controller):
         if operation == "finish-setup":
             self.services.start()
             return {"running": True, "message": "合成链路已启动"}
+        if operation == "history-search":
+            return {
+                "items": [
+                    {"username": "room@chatroom", "name": "课程答疑群", "group": True},
+                    {
+                        "username": "user_one",
+                        "alias": "classmate",
+                        "name": "小林",
+                        "group": False,
+                    },
+                    {"username": "user_two", "name": "小林", "group": False},
+                ],
+                "next_offset": None,
+            }
         if operation == "conversations":
             return [{"username": "filehelper", "name": "文件传输助手"}]
         if operation == "doctor":

@@ -54,6 +54,52 @@ class DesktopSecurityTests(unittest.TestCase):
             self.call("/api/settings", authorized=False)
         self.assertEqual(error.exception.code, 401)
 
+    def test_history_jobs_require_auth_and_do_not_reappear_in_other_profiles_or_status(
+        self,
+    ):
+        c = self.controller
+        c.state.update(active_profile="one")
+        for url, body in [
+            ("/api/history-job", None),
+            ("/api/action/history-export", {}),
+            ("/api/action/history-search", {}),
+            ("/api/action/history-cancel", {}),
+        ]:
+            with self.assertRaises(HTTPError) as error:
+                self.call(url, body, authorized=False)
+            self.assertEqual(error.exception.code, 401)
+        c.jobs["a"] = c.last_export = {
+            "id": "a",
+            "operation": "history-export",
+            "profile_id": "one",
+            "status": "completed",
+            "result": {"directory": "/example/private-export"},
+        }
+        c.jobs["b"] = {
+            "id": "b",
+            "operation": "history-search",
+            "profile_id": "one",
+            "status": "completed",
+            "result": {"items": [{"name": "private-contact"}]},
+        }
+        self.assertEqual(self.call("/api/history-job")[2]["id"], "a")
+        self.assertEqual(self.call("/api/job?id=b")[2]["id"], "b")
+        with (
+            patch.object(c.services, "status", return_value={}),
+            patch.object(c, "records", return_value=[]),
+        ):
+            status = self.call("/api/status")[2]
+        self.assertNotIn("private-export", str(status))
+        self.assertNotIn("private-contact", str(status))
+        c.state.update(active_profile="other")
+        self.assertEqual(self.call("/api/history-job")[2], {})
+        for job_id in ("a", "b"):
+            with self.assertRaises(HTTPError) as error:
+                self.call("/api/job?id=" + job_id)
+            self.assertEqual(error.exception.code, 404)
+        rejected = c.submit("history-export", {"profile_id": "one"})
+        self.assertEqual(c.visible_job(rejected["job_id"])["status"], "failed")
+
     def test_cross_origin_write_rejected_even_with_cookie(self):
         with self.assertRaises(HTTPError) as error:
             self.call(

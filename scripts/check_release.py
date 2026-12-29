@@ -20,6 +20,7 @@ REQUIRED = [
     "docs/KEYTOOL.md",
     "docs/DSH.md",
     "docs/FEISHU.md",
+    "docs/HISTORY_EXPORT.md",
     "docs/OPERATIONS.md",
     "docs/API.md",
     "docs/DEVELOPMENT.md",
@@ -49,6 +50,15 @@ PATTERNS = [
 ]
 
 
+def private_path(name):
+    return any(
+        p in PRIVATE
+        or p.startswith(".notebridge-export-")
+        or re.fullmatch(r"NoteBridge-\d{8}-\d{6}-[a-f0-9]{12}", p)
+        for p in Path(name).parts
+    )
+
+
 def main():
     errors = []
     for name in REQUIRED:
@@ -72,8 +82,9 @@ def main():
         path = ROOT / name
         if not path.is_file():
             continue
-        if any(p in PRIVATE for p in Path(name).parts):
+        if private_path(name):
             errors.append("private file tracked: " + name)
+            continue
         try:
             text = path.read_text()
         except (UnicodeError, OSError):
@@ -110,7 +121,7 @@ def main():
         for secret in exact:
             private_bytes.extend([secret.encode(), bytes.fromhex(secret)])
         for name, content in members:
-            if any(p in PRIVATE for p in Path(name).parts):
+            if private_path(name):
                 errors.append("private archive member: " + name)
             if any(value in content for value in private_bytes):
                 errors.append("private bytes in distribution member: " + name)

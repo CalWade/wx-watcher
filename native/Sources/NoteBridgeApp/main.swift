@@ -285,9 +285,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
                 }
             }
+        } else if let index = request.exportIndex {
+            NSWorkspace.shared.activateFileViewerSelecting([index])
         } else if kind == "choose-file" || kind == "choose-directory" {
             let panel = NSOpenPanel()
             panel.canChooseDirectories = kind == "choose-directory"
+            panel.canCreateDirectories = kind == "choose-directory"
             panel.canChooseFiles = kind == "choose-file"
             panel.allowsMultipleSelection = false
             panel.begin { [weak self] result in

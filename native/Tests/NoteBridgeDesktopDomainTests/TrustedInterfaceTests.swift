@@ -35,4 +35,27 @@ import Testing
             #expect(NativeInterfaceRequest(body: body) == nil)
         }
     }
+
+    @Test func finderOnlyRevealsACompletedExportIndex() throws {
+        let files = FileManager.default
+        let parent = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let folder = parent.appendingPathComponent("NoteBridge-20261229-143012-abcdef123456")
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: parent) }
+        func request(_ path: String) -> NativeInterfaceRequest? {
+            NativeInterfaceRequest(body: ["kind": "reveal-export", "id": "fixture", "directory": path])
+        }
+        #expect(request("https://example.com") == nil)
+        #expect(request(parent.path) == nil)
+        #expect(request(folder.path) == nil)
+        let index = folder.appendingPathComponent("INDEX.txt")
+        let manifest = folder.appendingPathComponent("manifest.json")
+        try Data("test".utf8).write(to: index)
+        try Data("{}".utf8).write(to: manifest)
+        #expect(request(folder.path)?.exportIndex?.path == index.path)
+        #expect(request(parent.path + "/../" + parent.lastPathComponent + "/" + folder.lastPathComponent) == nil)
+        try files.removeItem(at: index)
+        try files.createSymbolicLink(at: index, withDestinationURL: manifest)
+        #expect(request(folder.path) == nil)
+    }
 }

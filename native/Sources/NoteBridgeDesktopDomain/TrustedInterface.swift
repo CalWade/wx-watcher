@@ -28,9 +28,11 @@ public struct NativeInterfaceRequest: Sendable {
         case openPrivacy = "open-privacy"
         case chooseFile = "choose-file"
         case chooseDirectory = "choose-directory"
+        case revealExport = "reveal-export"
     }
     public let kind: Kind
     public let id: String
+    public let exportIndex: URL?
 
     public init?(body: Any) {
         guard let request = body as? [String: Any],
@@ -42,5 +44,28 @@ public struct NativeInterfaceRequest: Sendable {
         else { return nil }
         self.kind = parsedKind
         self.id = id
+        if parsedKind == .revealExport {
+            guard let path = request["directory"] as? String,
+                  path.hasPrefix("/"), path.utf8.count <= 4096, !path.contains("\0"),
+                  !path.split(separator: "/").contains("..") else { return nil }
+            let folder = URL(fileURLWithPath: path, isDirectory: true)
+            guard folder.lastPathComponent.range(
+                of: #"^NoteBridge-[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$"#,
+                options: .regularExpression
+            ) != nil else { return nil }
+            let index = folder.appendingPathComponent("INDEX.txt")
+            guard Self.check(folder, type: .typeDirectory),
+                  Self.check(index, type: .typeRegular),
+                  Self.check(folder.appendingPathComponent("manifest.json"), type: .typeRegular)
+            else { return nil }
+            self.exportIndex = index
+        } else {
+            self.exportIndex = nil
+        }
+    }
+
+    private static func check(_ url: URL, type: FileAttributeType) -> Bool {
+        let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
+        return attrs?[.type] as? FileAttributeType == type
     }
 }

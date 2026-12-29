@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 (unreleased)
+
+- Export a single group, private chat or File Transfer conversation directly from a connected local account. No monitoring setup or external service is required.
+- Add inclusive date filters, optional speaker aliases, TXT and JSONL output, whole-message parts, a date index and AI analysis prompts. Default exports use aliases and retain the original message body.
+- Read in bounded pages, sort across local shards on disk and check counts before publication. Verify part hashes, handle cancellation and guard against account changes and incomplete reads.
+- Keep export results separate from status diagnostics. Add synthetic browser, native, storage and million-message checks. See [scope and validation](docs/HISTORY_EXPORT.md).
+
 ## 0.4.5
 
 - Keep setup available after a successful capture when the restored official WeChat client has not logged in again. Saved local conversations can be searched and selected without another capture.

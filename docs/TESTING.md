@@ -30,6 +30,19 @@ Linux 开发环境先安装 `uv`、Node.js 和系统 SQLCipher 开发包，运�
 
 Swift 默认显式禁用 4 个可选 LLDB 测试。Mac 上的 `scripts/check.py --lldb` 会启用它们，实际编译并调试临时测试程序。真实微信的授权、重签与登录仍单独验收。
 
+## 单会话长历史验证
+
+`tests/unit/test_history.py` 覆盖范围、日期、代号、消息类型、顺序、取消与发布条件。`tests/test_history_export.py` 在 SQLite 和合成 SQLCipher 分片上各跑一遍，覆盖跨年、重复和非连续序号、分页边界、超长单条、损坏输入、并发取消、账号变化、磁盘不足及文件回读。`tests/e2e/history.spec.js` 从浏览器选择会话，读取实际产物，检查设置、服务状态、任务和外部调用次数保持不变。
+
+可另行执行百万条合成压测。脚本创建 4 个独立分片，逐条复查文件内容与编号并清理临时目录。下列任务不进入常规 CI。
+
+```sh
+uv run --frozen python scripts/benchmark_history.py --encrypted --count 1000000 --format txt
+uv run --frozen python scripts/benchmark_history.py --encrypted --count 1000000 --format jsonl
+```
+
+性能口径见[验收记录](VALIDATION.md)。真实机器验收时需要本人确认所选会话、允许的日期范围和保存位置，不将文件或截图上传到 CI。
+
 ## 功能与测试对应
 
 `tests/features.json` 是维护中的功能清单，列出账号、凭据、取钥、设置、Agent、投递、运行、采集、回复、人工复核、业务资料、桌面界面、开发环境与架构规则。

@@ -57,6 +57,20 @@ Bearer 认证，默认 8766：
 
 `account-status` 将 `can_configure`（可继续配置所选本地账号）与 `matches_current`（已确认微信当前登录与所选账号一致）分开返回。已保存凭据且本地资料可用、没有已确认的其他登录账号时，可以搜索和选择会话；这不代表已登录，也不授权开始监控。`start` 和 `finish-setup` 仍检查当前登录账号；后台监控在登录身份丢失或变化时暂停。
 
+### 单会话历史导出
+
+仅供已认证的本机管理台使用。原有 `GET /v1/messages` 仍返回已采集的消息。本功能独立于采集进度，操作入口均使用上述来源和会话检查。
+
+| 请求 | 参数和行为 |
+| --- | --- |
+| `POST /api/action/history-search` | `profile_id`、`query` 和可选 `offset`，返回任务 ID。结果含最多 40 项和 `next_offset` |
+| `POST /api/action/history-export` | 指定当前 `profile_id`、所选 `chat_id` 和已有绝对目录 `directory`。可选 `from`、`to` 按本机日期含首尾，`format` 为 txt 或 jsonl，`part_kib` 支持 0、32、96、512、2048，`mask_names` 默认 true |
+| `GET /api/job?id=…` | 读取指定异步任务的状态、进度或结果。导出结果只有统计和本机路径，聊天正文不经此接口返回 |
+| `GET /api/history-job` | 当前应用进程里，同一所选账号最近一次导出任务，找不到时返回空对象 |
+| `POST /api/action/history-cancel` | `job_id` 必须对应正在执行的导出。取消成功后等待状态变为 `cancelled`，进入最终发布阶段后不能取消 |
+
+同一后台只能有一个活动导出。搜索结果与导出任务不进入通用状态中的任务列表。文件格式及明文风险见[使用指南](HISTORY_EXPORT.md)。
+
 ## Agent 扩展边界
 
 模型连接使用 `connect-agent`、`prepare-agent`、`agent-status`、`test-agent` 操作。设置保存 `agent_provider` 与 `agent_options`，具体协议和凭据文件由适配器管理。旧 DSH 操作名保留兼容映射。完整任务协议与内嵌扩展方式见 [Agent 接入](AGENT_PROVIDERS.md)。

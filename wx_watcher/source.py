@@ -86,6 +86,11 @@ class SnapshotReader:
         with self._lock:
             return self._rows(self.prepare(source), sql)
 
+    def snapshot_rows(self, snapshot: Path, sql: str) -> list[dict]:
+        """Query an already pinned private copy provided by a local adapter."""
+        with self._lock:
+            return self._rows(snapshot, sql)
+
     def _rows(self, snapshot: Path, sql: str) -> list[dict]:
         if self.config.backend == "sqlite":
             conn = sqlite3.connect(snapshot.as_uri() + "?mode=ro", uri=True)
@@ -259,14 +264,30 @@ class WeChatSource:
     def _read_snapshot_shard(
         self, snapshot: Path, shard: str, chat: str, after: int | None, limit: int
     ) -> list[dict]:
-        def read(sql):
-            return self.reader._rows(snapshot, sql)
+        select = self.message_select(snapshot, shard, chat)
+        if select is None:
+            return []
+        where = "" if after is None else f" WHERE m.local_id > {int(after)}"
+        order = "DESC" if after is None else "ASC"
+        rows = self.reader._rows(
+            snapshot, f"{select}{where} ORDER BY m.local_id {order} LIMIT {int(limit)};"
+        )
+        return [self._format(row, shard, chat) for row in rows]
 
-        table = "Msg_" + hashlib.md5(chat.encode()).hexdigest()
-        tables = read("SELECT name FROM sqlite_master WHERE type='table';")
+    def message_select(self, snapshot: Path, shard: str, chat: str) -> str | None:
+        """Resolve the existing message projection once per pinned shard."""
+
+        def read(sql):
+            return self.reader.snapshot_rows(snapshot, sql)
+
+        table = self._chat_table(chat)
+        tables = read(
+            "SELECT name FROM sqlite_master WHERE type='table' "
+            f"AND name IN ('{table}', 'Name2Id');"
+        )
         names = {r["name"] for r in tables}
         if table not in names:
-            return []
+            return None
         columns = {r["name"] for r in read(f'PRAGMA table_info("{table}");')}
         required = {"local_id", "create_time", "local_type", "message_content"}
         if not required <= columns:
@@ -284,14 +305,78 @@ class WeChatSource:
             else ""
         )
         server = "m.server_id" if "server_id" in columns else "0 AS server_id"
-        where = "" if after is None else f" WHERE m.local_id > {int(after)}"
-        order = "DESC" if after is None else "ASC"
-        rows = read(
+        return (
             f"SELECT m.local_id, {server}, m.create_time, m.local_type, "
             f'hex(m.message_content) AS message_hex, {sender} FROM "{table}" m'
-            f"{join}{where} ORDER BY m.local_id {order} LIMIT {int(limit)};",
+            f"{join}"
         )
-        return [self._format(row, shard, chat) for row in rows]
+
+    @staticmethod
+    def _chat_table(chat: str) -> str:
+        return "Msg_" + hashlib.md5(chat.encode()).hexdigest()
+
+    def history_pages(self, snapshot, shard, chat, start, end, page_size=512):
+        """Use the existing, read-only projection without the monitoring baseline."""
+        select = self.message_select(snapshot, shard, chat)
+        if select is None:
+            return
+        filters = []
+        if start is not None:
+            filters.append(f"m.create_time >= {int(start)}")
+        if end is not None:
+            filters.append(f"m.create_time < {int(end)}")
+        table = self._chat_table(chat)
+        where = " WHERE " + " AND ".join(filters) if filters else ""
+        expected = self.reader.snapshot_rows(
+            snapshot, f'SELECT count(*) AS total FROM "{table}" m{where};'
+        )[0]["total"]
+        read = 0
+        last = None
+        while read < expected:
+            terms = filters.copy()
+            if last is not None:
+                terms.append(f"m.local_id > {last}")
+            where = " WHERE " + " AND ".join(terms) if terms else ""
+            # Bound each response by both rows and raw bytes. The first message
+            # always fits, including a single unusually long record.
+            bounds = (
+                "WITH candidates AS (SELECT m.local_id AS id, "
+                "length(cast(m.message_content AS BLOB)) AS bytes "
+                f'FROM "{table}" m{where} ORDER BY m.local_id LIMIT {int(page_size)}), '
+                "sizes AS (SELECT id, sum(coalesce(bytes,0)) OVER "
+                "(ORDER BY id ROWS UNBOUNDED PRECEDING) AS used FROM candidates) "
+            )
+            upper = (
+                "m.local_id <= (SELECT coalesce(max(id) FILTER (WHERE used<=4194304),"
+                "min(id)) FROM sizes)"
+            )
+            where += (" AND " if terms else " WHERE ") + upper
+            rows = self.reader.snapshot_rows(
+                snapshot,
+                f"{bounds}{select}{where} ORDER BY m.local_id LIMIT {int(page_size)};",
+            )
+            if not rows:
+                break
+            for row in rows:
+                current = row["local_id"]
+                if type(current) is not int or last is not None and current <= last:
+                    raise ValueError("本机消息序号异常，无法确认完整性")
+                last = current
+            read += len(rows)
+            yield (self._history_record(row, shard, chat) for row in rows)
+        if read != expected:
+            raise ValueError("分片记录条数不一致，无法确认完整性，已停止导出")
+
+    def _history_record(self, row, shard, chat):
+        try:
+            if (
+                type(row["create_time"]) is not int
+                or type(row["local_type"]) is not int
+            ):
+                raise ValueError
+            return self._format(row, shard, chat, history=True)
+        except (ValueError, TypeError, OverflowError, zstandard.ZstdError):
+            raise ValueError("本机消息格式异常，无法确认正文完整性") from None
 
     def _generation(self, path: Path, snapshot: Path) -> str:
         # 数据库重建、换盐或换账号后不用旧水位跳过新消息。
@@ -301,17 +386,26 @@ class WeChatSource:
         return hashlib.sha256(identity).hexdigest()
 
     @staticmethod
-    def _format(row: dict, shard: str, chat: str) -> dict:
+    def _format(row: dict, shard: str, chat: str, *, history=False) -> dict:
         raw = bytes.fromhex(row.pop("message_hex") or "")
-        if raw.startswith(b"\x28\xb5\x2f\xfd"):
-            # 解码失败时阻止水位推进，不把乱码当作已处理正文。
-            zstandard.ZstdDecompressor().decompress(raw)
-        content = message.decode_message_content(raw)
-        kind = int(row["local_type"]) & 0xFFFF
+        raw_type = int(row["local_type"])
+        kind = raw_type & 0xFFFF
+        if history and kind == 1:
+            # Private messages may actually begin with "name:\n" or "Note: ".
+            # Transcript removes only a confirmed group sender's envelope.
+            if raw.startswith(b"\x28\xb5\x2f\xfd"):
+                raw = zstandard.ZstdDecompressor().decompress(raw)
+            content = raw.decode("utf-8")
+        else:
+            if raw.startswith(b"\x28\xb5\x2f\xfd"):
+                # 解码失败时阻止水位推进，不把乱码当作已处理正文。
+                zstandard.ZstdDecompressor().decompress(raw)
+            content = message.decode_message_content(raw)
         if kind == 49:
-            content = appmsg.format_app_message(
-                appmsg.parse_app_message(content, row["local_type"])
-            )
+            card = appmsg.parse_app_message(content, row["local_type"])
+            content = appmsg.format_app_message(card)
+            if history and 0 < card["app_type"] < 2**31:
+                raw_type = kind | (card["app_type"] << 32)
         elif kind in (10000, 10002):
             content = message.parse_system_message(content)["text"]
         return {
@@ -321,6 +415,6 @@ class WeChatSource:
             "server_id": str(row.get("server_id") or "0"),
             "sender": row["sender"],
             "created_at": int(row["create_time"]),
-            "type": int(row["local_type"]),
+            "type": raw_type,
             "content": content,
         }

@@ -63,6 +63,7 @@ def stages(profile, lldb=False):
         checks.extend(
             [
                 ("javascript-syntax", ["node", "--check", "wx_watcher/assets/app.js"]),
+                ("history-syntax", ["node", "--check", "wx_watcher/assets/history.js"]),
                 ("bridge-syntax", ["node", "--check", "integrations/dsh/index.mjs"]),
                 ("browser-ui", ["npm", "test"]),
             ]

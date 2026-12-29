@@ -1,13 +1,31 @@
 import json
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts import check, dev
+from scripts import check, check_release, dev
+from wx_watcher.application import APP_VERSION
 
 
 class EnvironmentToolTests(unittest.TestCase):
+    def test_release_checks_exclude_completed_and_staged_conversation_exports(self):
+        for path in [
+            "NoteBridge-20261229-120730-abcd00001111/part-000001.jsonl",
+            "cache/.notebridge-export-sample/README.txt",
+            "app/NoteBridge-20261229-120730-1234567890ab/manifest.json",
+        ]:
+            self.assertTrue(check_release.private_path(path))
+        self.assertFalse(check_release.private_path("docs/images/history-export.png"))
+        root = Path(__file__).resolve().parents[2]
+        project = tomllib.loads((root / "pyproject.toml").read_text())["project"]
+        self.assertEqual(project["version"], APP_VERSION)
+        self.assertIn(
+            f"NoteBridge {APP_VERSION}",
+            (root / "wx_watcher/assets/index.html").read_text(),
+        )
+
     def test_failure_logs_are_bounded_and_saved_in_the_private_report_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)

@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 
+# Compatibility value for the independently versioned desktop bridge.
 VERSION = "0.4.5"
 APP_NAME = "NoteBridge"
 BUNDLE_ID = "io.github.calwade.notebridge"

@@ -31,6 +31,41 @@
       "manual": ""
     },
     {
+      "id": "history",
+      "title": "单会话历史导出与分卷校验",
+      "commands": [
+        "history-search",
+        "history-export",
+        "history-cancel"
+      ],
+      "unit": [
+        "unit.test_history.ExportRulesTests.test_dates_are_local_inclusive_days_and_open_bounds_are_supported",
+        "unit.test_history.ExportRulesTests.test_invalid_export_and_search_requests_are_rejected",
+        "unit.test_history.ExportRulesTests.test_aliases_are_stable_and_only_sender_headers_are_masked",
+        "unit.test_history.ExportRulesTests.test_wrong_scope_and_reverse_order_cannot_appear_in_output",
+        "unit.test_history.ExportRulesTests.test_nontext_records_do_not_leak_raw_payloads",
+        "unit.test_dev_tools.EnvironmentToolTests.test_release_checks_exclude_completed_and_staged_conversation_exports",
+        "unit.test_history.HistoryUseCaseTests.test_search_cancel_and_identity_changes",
+        "unit.test_history.HistoryUseCaseTests.test_export_checks_counts_and_publishes_only_verified_output",
+        "unit.test_history.HistoryUseCaseTests.test_failure_or_change_of_account_at_publication_leaves_no_result",
+        "unit.test_history.HistoryUseCaseTests.test_cancellation_cannot_publish_even_if_requested_during_verification",
+        "unit.test_history.HistoryUseCaseTests.test_empty_or_incomplete_history_never_reports_success"
+      ],
+      "integration": [
+        "tests/test_history_export.py",
+        "tests/test_desktop.py"
+      ],
+      "browser": [
+        "tests/browser/history.spec.js",
+        "tests/e2e/history.spec.js",
+        "tests/browser/layout.spec.js"
+      ],
+      "native_unit": [
+        "native/Tests/NoteBridgeDesktopDomainTests/TrustedInterfaceTests.swift::finderOnlyRevealsACompletedExportIndex"
+      ],
+      "manual": "本人确认本机资料与微信界面同步范围、权限、系统目录选择器和访达定位。"
+    },
+    {
       "id": "credentials",
       "title": "凭据导入、验证与加密备份",
       "commands": [

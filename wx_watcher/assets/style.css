@@ -1104,3 +1104,150 @@ footer {
 #account-list .row > .actions {
   margin-top: 0;
 }
+
+.history-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.15fr);
+  gap: 20px;
+  align-items: start;
+}
+.history-grid .card,
+#history-status {
+  padding: 24px;
+}
+.history-grid .field-action {
+  align-items: center;
+}
+.history-grid .history-owner,
+.history-settings .selected-value,
+.history-path,
+#history-status {
+  overflow-wrap: anywhere;
+}
+.history-grid .history-owner {
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+.history-grid .field-action input {
+  flex-basis: 80px;
+}
+.history-settings .selected-value {
+  margin: 0 0 22px;
+  padding: 12px 14px;
+}
+.history-settings .selected-value small,
+#history-results small {
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+}
+#history-results {
+  max-height: min(48vh, 410px);
+  overflow: auto;
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+}
+#history-results:empty {
+  margin-top: 0;
+}
+#history-results button {
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding: 12px 14px;
+  border-color: var(--line);
+}
+#history-results button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: #8da5ed;
+  color: #28469f;
+}
+#history-results button:focus-visible {
+  outline-offset: -3px;
+}
+#history-next {
+  margin-top: 12px;
+}
+#history-hint,
+.history-disclosure {
+  margin-top: 18px;
+  font-size: 12px;
+}
+.history-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.history-pair label {
+  min-width: 0;
+}
+.history-pair input,
+.history-pair select {
+  min-width: 0;
+  max-width: 100%;
+}
+.history-help {
+  margin: -12px 0 0;
+  font-size: 12px;
+}
+.history-settings .check {
+  padding: 0 0 20px;
+}
+.history-settings .actions span {
+  font-size: 12px;
+  flex: 1 1 150px;
+}
+.history-destination {
+  margin-top: 8px;
+}
+.history-path {
+  user-select: text;
+  font-size: 13px;
+}
+#history-status .row {
+  border-bottom: 0;
+  padding: 0;
+}
+#history-status .row + p {
+  margin-top: 16px;
+  font-size: 12px;
+}
+#history-status [role="alert"] {
+  color: #a84239;
+}
+#history-status progress {
+  width: 100%;
+  accent-color: var(--green);
+  margin-top: 14px;
+}
+@media (max-width: 1140px) {
+  .history-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  #history-results {
+    max-height: 252px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 730px) {
+  #history-results,
+  .history-pair {
+    grid-template-columns: 1fr;
+  }
+  .history-grid .card,
+  #history-status {
+    padding: 20px;
+  }
+  .history-grid .field-action {
+    flex-wrap: wrap;
+  }
+  .history-grid .field-action input {
+    flex-basis: 138px;
+  }
+}
+@media (min-width: 601px) and (max-height: 670px) {
+  .sidebar {
+    overflow-y: auto;
+  }
+}

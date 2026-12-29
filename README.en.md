@@ -2,6 +2,8 @@
 
 The GitHub repository remains **wx-watcher**. See [migration and compatibility](docs/MIGRATION.md) when upgrading from WX Watcher.
 
+In 0.5.0, select **More → Export chat history** (更多 → 导出聊天记录) to save one local group or direct conversation for analysis. Leave the dates blank for all available local history. The export runs independently of monitoring, AI providers and Feishu. Choose UTF-8 TXT for reading or JSONL for streaming analysis. Both formats support whole-message parts, a date index and SHA-256 verification. Files are plaintext. Speaker labels are pseudonymous by default and message bodies may still contain personal information. See the [guide and compatibility notes in Chinese](docs/HISTORY_EXPORT.md).
+
 A local-first macOS assistant: read selected personal WeChat conversations from
 local encrypted databases, draft replies through your existing DSH model channel,
 and deliver suggestions to an internal Feishu group for human review.

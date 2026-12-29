@@ -5,6 +5,7 @@ const labels = {
   setup: "连接与配置",
   keytool: "连接微信",
   records: "回复建议",
+  history: "导出聊天记录",
   knowledge: "业务资料",
   diagnostics: "运行诊断",
 };
@@ -274,6 +275,7 @@ async function refreshState() {
       accounts: [],
     };
   }
+  if (initialized && page === "history") historyView.refreshAccount();
   paintAccountPanel();
   const running = state.services.running;
   const problem =
@@ -463,11 +465,17 @@ async function useAccount(account) {
 }
 function render() {
   $("#title").textContent = labels[page];
+  $("#health").hidden = page === "history";
+  $("footer span").textContent =
+    page === "history"
+      ? "本地导出 · 请妥善保管明文文件"
+      : "回复建议由你确认后发给客户";
   $("#subtitle").textContent = {
     overview: "关注新消息，确认回复建议。",
     setup: "一步一步接入，完成后开始处理新消息。",
     keytool: "连接当前微信账号，凭据仅保存在本机。",
     records: "原问题、回复草稿和需要你确认的事项。",
+    history: "将一个会话整理为本地文件，供你阅读或交给 AI 分析。",
     knowledge: "补充业务事实，让回复更贴合你的工作。",
     diagnostics: "检查连接状态，处理运行异常。",
   }[page];
@@ -485,6 +493,7 @@ function render() {
   if (page === "setup") setup();
   if (page === "keytool") keytool();
   if (page === "records") records();
+  if (page === "history") historyView.render();
   if (page === "knowledge") knowledge();
   if (page === "diagnostics") diagnostics();
   updateAccountActions();
@@ -731,7 +740,8 @@ function setup() {
         "一次选择一个微信会话。首次使用建议先用文件传输助手测试。",
       ) +
       `<label>搜索群名或会话<div class="field-action"><input id="chat-query" placeholder="例如：文件传输助手" value="${escape(setupDraft["chat-query"] ?? settings.group_name)}"><button id="find-chats">搜索会话</button></div></label><div id="chats" class="choice-list" role="group" aria-label="微信会话搜索结果"></div><p class="selected-value">已选会话：<strong>${escape(settings.group_name || "尚未选择")}</strong></p>` +
-      stepFooter(1, 3, "接入模型", !settings.chat_id);
+      stepFooter(1, 3, "接入模型", !settings.chat_id) +
+      '<div class="actions"><button id="setup-export" class="text-button">仅导出聊天记录 →</button></div>';
   } else if (setupStep === 3) {
     const isDsh = !settings.agent_provider || settings.agent_provider === "dsh";
     content =
@@ -774,6 +784,7 @@ function setup() {
     .forEach((b) => (b.onclick = () => setSetupStep(Number(b.dataset.step))));
   bind("step-back", () => setSetupStep(setupStep - 1));
   bind("step-next", () => setSetupStep(setupStep + 1));
+  bind("setup-export", () => navigate("history"));
   bind("change-account", () => setSetupStep(1));
   bind("refresh-setup-account", async () => {
     rememberSetupDraft();
@@ -1442,8 +1453,11 @@ function navigate(next) {
   }
   clearInterval(timer);
   if (page === "setup") rememberSetupDraft();
+  if (page === "history") historyView.leave();
   page = labels[next] ? next : "overview";
   history.replaceState(null, "", "#" + page);
+  if (window.matchMedia("(max-width: 600px)").matches)
+    $("#more-menu").open = false;
   $("#notice").textContent = "";
   $("#notice").className = "";
   render();

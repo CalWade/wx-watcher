@@ -9,6 +9,7 @@ from pathlib import Path
 from wx_watcher.application.accounts import AccountsUseCases
 from wx_watcher.application.connections import ConnectionsUseCases
 from wx_watcher.application.credentials import CredentialsUseCases
+from wx_watcher.application.history import HistoryUseCases
 from wx_watcher.application.runtime import RuntimeUseCases
 from wx_watcher.application.settings import SettingsUseCases
 from wx_watcher.application.tasks import TasksUseCases
@@ -27,6 +28,7 @@ class FeatureContractTests(unittest.TestCase):
             operation
             for group in [
                 AccountsUseCases,
+                HistoryUseCases,
                 CredentialsUseCases,
                 SettingsUseCases,
                 ConnectionsUseCases,

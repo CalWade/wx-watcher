@@ -112,6 +112,11 @@ for (const width of [1160, 900, 760, 390]) {
     await checkLayout(page);
     await openMore(page, "knowledge");
     await checkLayout(page);
+    await openMore(page, "history");
+    await page.locator("#history-search").click();
+    await expect(page.locator("#history-results button")).toHaveCount(3);
+    await page.locator("#history-results button").first().click();
+    await checkLayout(page);
     expect(errors).toEqual([]);
   });
 }

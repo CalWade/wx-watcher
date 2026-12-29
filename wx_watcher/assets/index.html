@@ -24,6 +24,7 @@
         <details id="more-menu">
           <summary>更多<span aria-hidden="true">⌄</span></summary>
           <nav aria-label="更多功能">
+            <button data-page="history">导出聊天记录</button>
             <button data-page="knowledge">业务资料与规则</button>
             <button data-page="keytool">凭据与恢复</button>
             <button data-page="diagnostics">运行诊断</button>
@@ -50,7 +51,7 @@
       </header>
       <div id="notice" role="status" aria-live="polite"></div>
       <div id="content"><p>正在打开本地工作区…</p></div>
-      <footer>NoteBridge 0.4.5<span>回复建议由你确认后发给客户</span></footer>
+      <footer>NoteBridge 0.5.0<span>回复建议由你确认后发给客户</span></footer>
     </main>
     <dialog id="job-dialog" aria-labelledby="job-title">
       <h2 id="job-title">正在处理</h2>
@@ -97,6 +98,7 @@
         ><button id="confirm-yes" class="primary">继续</button>
       </div>
     </dialog>
+    <script src="/history.js" defer></script>
     <script src="/app.js" defer></script>
   </body>
 </html>

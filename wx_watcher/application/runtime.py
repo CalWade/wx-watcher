@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from . import APP_VERSION
 from .ports import RuntimeContext
 
 
@@ -48,7 +49,7 @@ class RuntimeUseCases:
         if operation == "diagnostics":
             s = self.context.state.load()
             return {
-                "version": "0.4.5",
+                "version": APP_VERSION,
                 "environment": self.context.doctor(),
                 "services": self.context.services.status(),
                 "profile_count": len(s["profiles"]),

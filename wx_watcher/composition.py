@@ -8,6 +8,7 @@ from .application.ports import (
     CaptureGateway,
     Clock,
     DeliveryGateway,
+    HistoryGateway,
     SettingsRepository,
     Supervisor,
     TaskAccess,
@@ -20,6 +21,7 @@ from .infrastructure.agents.http import HttpAgentGateway
 from .infrastructure.agents.registry import AgentRegistry
 from .infrastructure.clock import SystemClock
 from .infrastructure.desktop_resources import DesktopResources
+from .infrastructure.history import LocalHistory
 from .infrastructure.task_access import SqliteTaskAccess
 from .keyflow import KeyFlow
 from .reply import LocalAPI
@@ -34,6 +36,7 @@ class DesktopDependencies:
     capture: CaptureGateway
     tasks: TaskAccess
     clock: Clock
+    history: HistoryGateway
     credentials: Callable[[dict], dict]
     model_client: Callable[[], LocalAPI]
     delivery_client: Callable[[], DeliveryGateway]
@@ -74,13 +77,15 @@ def build_desktop(
             settings.get("agent_provider", "dsh"), settings.get("agent_options", {})
         )
 
+    clock = SystemClock()
     return DesktopDependencies(
         state=state,
         services=Services(state, account_guard=account_guard),
         resources=DesktopResources(state, model_client),
         capture=KeyFlow(state),
         tasks=SqliteTaskAccess(state),
-        clock=SystemClock(),
+        clock=clock,
+        history=LocalHistory(clock),
         credentials=credentials,
         model_client=model_client,
         delivery_client=delivery_client,
